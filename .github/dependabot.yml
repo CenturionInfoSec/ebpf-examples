@@ -61,10 +61,13 @@ updates:
         update-types: ["minor", "patch"]
         patterns: ["*"]
 
-  # Docker (Dockerfile)
+  # Docker (Dockerfile). "/**/*" reaches every folder. Dependabot expands an
+  # entry with Ruby Dir.glob, where a "**" that is not followed by "/" acts like
+  # "*": "/**" reaches only the root and the top-level folders, so Dockerfiles
+  # in deeper folders were never updated (CenturionInfoSec/platform issue #4001).
   - package-ecosystem: "docker"
     directories:
-      - "/**"
+      - "/**/*"
     schedule:
       interval: "weekly"
     cooldown:
