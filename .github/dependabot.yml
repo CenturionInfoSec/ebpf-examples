@@ -2,8 +2,10 @@
 # To customize: create .github/SKIP_DEPENDABOT_SYNC and use your own config
 # Docs: https://github.com/CenturionInfoSec/infrastructure-prod/tree/main/dependabot-sync
 #
-# Dependabot silently skips ecosystems with no matching manifests in the repo,
-# so it is safe to list every ecosystem everywhere. The one exception is the
+# Every ecosystem is listed in every repo, so Dependabot finds a new one as soon
+# as a repo starts using it. For an ecosystem a repo does not use, Dependabot's
+# weekly job fails with "dependency_file_not_found" — expected noise, not a
+# problem. The one exception to listing everything is the
 # pip/uv overlap: a uv-managed project has a pyproject.toml, which the pip
 # ecosystem also claims — but pip never regenerates uv.lock, so it would leave
 # the lockfile drifted. To prevent that, the sync GENERATES the pip block below
