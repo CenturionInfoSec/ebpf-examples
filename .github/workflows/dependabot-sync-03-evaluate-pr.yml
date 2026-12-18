@@ -25,6 +25,12 @@ name: dependabot-sync-03-evaluate-pr
 
 on:
   pull_request_target:
+    # The defaults (opened, synchronize, reopened) plus `labeled`: when a
+    # PERSON adds the approval label to a PR this evaluator did not approve,
+    # the clear step below removes it again (re-approval only runs for
+    # Dependabot's own events). A label added by this workflow's GITHUB_TOKEN
+    # starts no workflow, so there is no loop.
+    types: [opened, synchronize, reopened, labeled]
 
 permissions:
   contents: read
@@ -37,8 +43,15 @@ permissions:
 # approval label AFTER a newer run removed it for an unsafe head — and the
 # processor would merge the latest head on that stale label. Cancelling the
 # in-flight run makes the newest evaluation the single source of truth.
+#
+# Concurrency applies BEFORE the job-level `if`, so a `labeled` event for any
+# other label (Dependabot adds "dependencies" etc. right after opening a PR)
+# gets its own one-off group: it must never cancel a real evaluation.
 concurrency:
-  group: dependabot-evaluate-${{ github.event.pull_request.number }}
+  group: >-
+    dependabot-evaluate-${{ github.event.pull_request.number }}${{
+    (github.event.action == 'labeled' && github.event.label.name != 'dependabot-auto-merge-approved')
+    && format('-other-label-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -50,7 +63,12 @@ jobs:
     # label must still be cleared (the processor verifies author, not actor, so
     # it would otherwise merge the maintainer's head on the old approval).
     # Re-evaluation/re-approval below is separately gated on the Dependabot actor.
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    # On `labeled`, run only for the approval label, so other labels (added
+    # by people or bots) never cancel or undo a valid approval.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]'
+      && (github.event.action != 'labeled'
+          || github.event.label.name == 'dependabot-auto-merge-approved')
 
     steps:
       - name: Verify Dependabot identity

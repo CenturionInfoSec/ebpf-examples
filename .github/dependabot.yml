@@ -12,6 +12,19 @@
 # earlier version used pip `exclude-paths`, but Dependabot ignores exclude-paths
 # when the block scans `directories: ["/**"]`.)
 #
+# Directory patterns. Dependabot expands each `directories` entry with Ruby
+# Dir.glob(pattern, File::FNM_DOTMATCH) and keeps the directories: "/**" reaches
+# only the root and the top-level folders, so projects in deeper folders were
+# never updated (CenturionInfoSec/platform issue #4001). Every ecosystem uses
+# "/**/*", which reaches the root and every folder at any depth — hidden folders,
+# vendored code and the contents of git submodules included (org decision
+# 2026-12-18: cover every dependency; handle a problem folder per repo if one
+# appears). github-actions is the exception: "/" covers every workflow in
+# .github/workflows plus a root action.yml, and "/.github/actions/**/*" covers
+# composite actions at any depth. Keep only action.yml/action.yaml files under
+# .github/actions: in a non-root folder the github-actions fetcher reads other
+# YAML files as workflows.
+#
 # Every group is restricted to `update-types: ["minor", "patch"]`. Major bumps
 # leave the group and arrive as individual PRs so their metadata is unambiguous
 # and they get isolated review — the auto-merge evaluator holds major direct
@@ -22,7 +35,8 @@ updates:
   # GitHub Actions
   - package-ecosystem: "github-actions"
     directories:
-      - "/**"
+      - "/"
+      - "/.github/actions/**/*"
     schedule:
       interval: "weekly"
     cooldown:
@@ -36,7 +50,7 @@ updates:
   # Python via uv (pyproject.toml + uv.lock — preferred for uv-managed projects)
   - package-ecosystem: "uv"
     directories:
-      - "/**"
+      - "/**/*"
     schedule:
       interval: "weekly"
     cooldown:
@@ -50,7 +64,7 @@ updates:
   # Node.js (package.json)
   - package-ecosystem: "npm"
     directories:
-      - "/**"
+      - "/**/*"
     schedule:
       interval: "weekly"
     cooldown:
@@ -61,10 +75,7 @@ updates:
         update-types: ["minor", "patch"]
         patterns: ["*"]
 
-  # Docker (Dockerfile). "/**/*" reaches every folder. Dependabot expands an
-  # entry with Ruby Dir.glob, where a "**" that is not followed by "/" acts like
-  # "*": "/**" reaches only the root and the top-level folders, so Dockerfiles
-  # in deeper folders were never updated (CenturionInfoSec/platform issue #4001).
+  # Docker (Dockerfile)
   - package-ecosystem: "docker"
     directories:
       - "/**/*"
@@ -81,7 +92,7 @@ updates:
   # Go (go.mod)
   - package-ecosystem: "gomod"
     directories:
-      - "/**"
+      - "/**/*"
     schedule:
       interval: "weekly"
     cooldown:
@@ -95,7 +106,7 @@ updates:
   # Rust (Cargo.toml)
   - package-ecosystem: "cargo"
     directories:
-      - "/**"
+      - "/**/*"
     schedule:
       interval: "weekly"
     cooldown:
@@ -109,7 +120,7 @@ updates:
   # Ruby (Gemfile)
   - package-ecosystem: "bundler"
     directories:
-      - "/**"
+      - "/**/*"
     schedule:
       interval: "weekly"
     cooldown:
@@ -123,7 +134,7 @@ updates:
   # Java/Kotlin (pom.xml)
   - package-ecosystem: "maven"
     directories:
-      - "/**"
+      - "/**/*"
     schedule:
       interval: "weekly"
     cooldown:
@@ -137,7 +148,7 @@ updates:
   # Java/Kotlin (build.gradle)
   - package-ecosystem: "gradle"
     directories:
-      - "/**"
+      - "/**/*"
     schedule:
       interval: "weekly"
     cooldown:
@@ -151,7 +162,7 @@ updates:
   # .NET (*.csproj, *.fsproj)
   - package-ecosystem: "nuget"
     directories:
-      - "/**"
+      - "/**/*"
     schedule:
       interval: "weekly"
     cooldown:
@@ -165,7 +176,7 @@ updates:
   # PHP (composer.json)
   - package-ecosystem: "composer"
     directories:
-      - "/**"
+      - "/**/*"
     schedule:
       interval: "weekly"
     cooldown:
@@ -179,7 +190,7 @@ updates:
   # Terraform (*.tf)
   - package-ecosystem: "terraform"
     directories:
-      - "/**"
+      - "/**/*"
     schedule:
       interval: "weekly"
     cooldown:
@@ -193,7 +204,7 @@ updates:
   # Dart/Flutter (pubspec.yaml)
   - package-ecosystem: "pub"
     directories:
-      - "/**"
+      - "/**/*"
     schedule:
       interval: "weekly"
     cooldown:
@@ -207,7 +218,7 @@ updates:
   # Elixir (mix.exs)
   - package-ecosystem: "mix"
     directories:
-      - "/**"
+      - "/**/*"
     schedule:
       interval: "weekly"
     cooldown:
