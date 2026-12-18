@@ -102,7 +102,10 @@ jobs:
           # a real lookup/removal failure fails the step (errexit) rather than
           # silently leaving the label in place.
           CURRENT_LABELS="$(gh pr view "$PR_URL" --json labels --jq '.labels[].name')"
-          if echo "$CURRENT_LABELS" | grep -qx "$APPROVAL_LABEL"; then
+          # No `grep -q` at the end of a pipe: it can exit before the writer
+          # has finished, and under pipefail the pipe then reports failure
+          # (platform contract test, issue #3937).
+          if echo "$CURRENT_LABELS" | grep -x "$APPROVAL_LABEL" >/dev/null; then
             echo "Clearing prior approval label before re-evaluating"
             gh pr edit "$PR_URL" --remove-label "$APPROVAL_LABEL"
           fi
