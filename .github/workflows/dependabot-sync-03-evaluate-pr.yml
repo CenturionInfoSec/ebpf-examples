@@ -139,9 +139,10 @@ jobs:
           echo "GHSA ID: $GHSA_ID"
           echo "CVSS: $CVSS"
 
-          # Allow-list (fail CLOSED): auto-merge ONLY updates we can positively
-          # confirm are low-risk. Anything we cannot classify — including an
-          # empty/unknown UPDATE_TYPE — is left for manual review. We do NOT
+          # Allow-list (fail CLOSED): approve ONLY updates we can positively
+          # classify as a semver patch, minor or major version update. Anything
+          # we cannot classify — including an empty/unknown UPDATE_TYPE — is
+          # left for manual review. We do NOT
           # assume UPDATE_TYPE is always populated: fetch-metadata has returned
           # it empty before (e.g. the commit-message/directory parse bug #339,
           # fixed in the pinned v3.1.0), and depending on any given version being
@@ -154,7 +155,7 @@ jobs:
           # grouped PR whose UPDATE_TYPE reached the evaluator empty, taking a
           # dev env down.
           SHOULD_MERGE=false
-          REASON="update not recognized as low-risk — requires manual review"
+          REASON="update type not recognized — requires manual review"
 
           case "$UPDATE_TYPE" in
             version-update:semver-patch|version-update:semver-minor)
@@ -163,45 +164,36 @@ jobs:
               REASON="$UPDATE_TYPE"
               ;;
             version-update:semver-major)
-              # Major bumps can break. Auto-merge ONLY when the dependency type
-              # is positively known to be low blast-radius (dev-only or indirect).
-              # direct:production, an EMPTY dep-type, or any unrecognized value
-              # falls through to manual review — a grouped PR can report a major
-              # update-type with an empty dependency-type, and that must not
-              # slip through as "non-production".
-              case "$DEP_TYPE" in
-                direct:development|indirect)
-                  SHOULD_MERGE=true
-                  REASON="major $DEP_TYPE dependency"
-                  ;;
-                *)
-                  REASON="major dependency (${DEP_TYPE:-unknown type}) — requires manual review"
-                  ;;
-              esac
+              # Majors of EVERY dependency type are approved (org decision
+              # 2026-12-19): production, GitHub Actions, development, indirect,
+              # or a dependency type the metadata leaves empty. The safety net
+              # is the merge gate, not this classification: workflow 04 merges
+              # only when every check on the exact head passed, and a repo with
+              # no CI merges untested after the settle time and is listed in the
+              # health report. A major that breaks something shows a gap in the
+              # repo's CI; the fix is a better test, not a manual-review queue.
+              # Majors never ride inside a group (every group is limited to
+              # minor/patch in dependabot.yml), so the type here is unambiguous.
+              SHOULD_MERGE=true
+              REASON="major ${DEP_TYPE:-unknown-type} dependency"
               ;;
             "")
               REASON="update type unavailable (grouped/multi-directory PR?) — requires manual review"
               ;;
           esac
 
-          # NOTE: GitHub Actions are treated like any other dependency here — a
-          # major action bump is direct:production and goes to manual review,
-          # while the common patch/minor action updates auto-merge above. We do
-          # NOT special-case the ecosystem to auto-merge major actions: a new
-          # major release can change the behavior of privileged workflows even
-          # when SHA-pinned, so a human confirms those.
+          # NOTE: GitHub Actions are treated like any other dependency here:
+          # patch, minor and major action bumps are all approved, and the merge
+          # gate decides. A major action release can change how a workflow
+          # behaves; the repo's CI (which runs those workflows) is the check.
 
-          # NOTE: security updates are NOT force-merged. GHSA_ID/CVSS/ALERT_STATE
-          # (populated only if a future centrally-tokened evaluator enables
-          # fetch-metadata `alert-lookup`) stay purely informational — logged
-          # above, never an override. A security fix flows through the same
-          # allow-list as any update: a patch/minor security bump auto-merges,
-          # and a MAJOR one to a direct production dep goes to manual review
-          # (the redis-style breakage risk applies to security majors too). The
-          # weekly health report (workflow 05) surfaces any unmerged security
-          # alert so it never sits silently. This keeps one consistent fail-closed
-          # policy instead of a branch that would auto-merge major production
-          # security PRs the moment alert-lookup is switched on.
+          # NOTE: security updates get no special treatment. GHSA_ID/CVSS/
+          # ALERT_STATE (populated only if a future centrally-tokened evaluator
+          # enables fetch-metadata `alert-lookup`) stay purely informational —
+          # logged above, never an override. A security fix flows through the
+          # same allow-list as any update (patch, minor and major are approved;
+          # an unknown update type is not). The weekly health report (workflow
+          # 05) surfaces any unmerged security alert so it never sits silently.
           if [ -n "$GHSA_ID" ]; then
             echo "Security alert metadata present: $GHSA_ID (CVSS: $CVSS) — informational only"
           fi
